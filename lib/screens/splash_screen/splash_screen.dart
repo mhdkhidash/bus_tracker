@@ -46,7 +46,7 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _navigateAfterDelay() async {
     await Future.delayed(const Duration(seconds: 3));
 
-    NavigationHelper.pushReplacement(context, HomeScreen());
+    NavigationHelper.pushReplacement(context, const HomeScreen());
   }
 
   @override

@@ -2,7 +2,8 @@ import 'package:bus_tracker/data/bus_route_services.dart';
 import 'package:flutter/material.dart';
 
 class BusListScreen extends StatefulWidget {
-  const BusListScreen({super.key, required this.fromStop, required this.toStop});
+  const BusListScreen(
+      {super.key, required this.fromStop, required this.toStop});
 
   final String fromStop;
   final String toStop;
@@ -23,7 +24,6 @@ class _BusListScreenState extends State<BusListScreen> {
 
   _fetchAvailableBus() async {
     try {
-      
       final buses = await busRouteServices.fetchBusesBetweenStops(
           widget.fromStop, widget.toStop);
 
@@ -71,6 +71,7 @@ class _BusListScreenState extends State<BusListScreen> {
                 final String status = busData['status'];
                 final String eta = busData['eta'];
                 final String currentLocation = busData['currentLocation'];
+                final int availableSeat = busData['available_seat'];
 
                 return Card(
                   shape: RoundedRectangleBorder(
@@ -88,14 +89,19 @@ class _BusListScreenState extends State<BusListScreen> {
                     ),
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _infoRow(Icons.location_on, "Current Location", currentLocation),
+                            _infoRow(Icons.location_on, "Current Location",
+                                currentLocation),
                             _infoRow(Icons.timeline, "Distance", distance),
                             if (status == "Yet to Reach")
                               _infoRow(Icons.timer, "ETA", eta),
+                            //if (status == "Yet to Reach")
+                            _infoRow(Icons.chair, 'Available Seat',
+                                availableSeat.toString())
                           ],
                         ),
                       ),

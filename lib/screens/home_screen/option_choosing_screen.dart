@@ -59,13 +59,13 @@ class _OptionChoosingScreenState extends State<OptionChoosingScreen> {
                   floatingLabelBehavior: FloatingLabelBehavior.auto,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: Colors.grey)),
+                      borderSide: const BorderSide(color: Colors.grey)),
                   enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: Colors.grey)),
+                      borderSide: const BorderSide(color: Colors.grey)),
                   disabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide(color: Colors.grey))),
+                      borderSide: const BorderSide(color: Colors.grey))),
             ),
             stops.isEmpty
                 ? const SizedBox(

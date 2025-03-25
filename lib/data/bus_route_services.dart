@@ -91,152 +91,155 @@ class BusRoutesService {
   }
 
   Stream<List<Map<String, dynamic>>> calculateBusStatusWithETAStream(
-    List<Bus> buses, String fromStop,
-    {double averageSpeed = 50.0}) {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+      List<Bus> buses, String fromStop,
+      {double averageSpeed = 50.0}) {
+    final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-  return _firestore
-      .collection('bus')
-      .snapshots()
-      .asyncMap((busSnapshot) async {
-    List<Map<String, dynamic>> busStatuses = [];
+    return firestore
+        .collection('bus')
+        .snapshots()
+        .asyncMap((busSnapshot) async {
+      List<Map<String, dynamic>> busStatuses = [];
 
-    for (var bus in buses) {
-      if (bus.stops == null || bus.stops!.isEmpty) continue;
+      for (var bus in buses) {
+        if (bus.stops == null || bus.stops!.isEmpty) continue;
 
-      // Filter the correct document for the bus
-      final matchedDocs =
-          busSnapshot.docs.where((doc) => doc.id == bus.name).toList();
+        // Filter the correct document for the bus
+        final matchedDocs =
+            busSnapshot.docs.where((doc) => doc.id == bus.name).toList();
 
-      if (matchedDocs.isEmpty) {
-        print("No matching bus document found for ${bus.name}");
-        continue;
-      }
+        if (matchedDocs.isEmpty) {
+          print("No matching bus document found for ${bus.name}");
+          continue;
+        }
 
-      final data = matchedDocs.first.data();
-      if (data == null || !data.containsKey('current')) {
-        print("Current location field not found for ${bus.name}");
-        continue;
-      }
+        final data = matchedDocs.first.data();
+        if (!data.containsKey('current')) {
+          print("Current location field not found for ${bus.name}");
+          continue;
+        }
 
-      final currentLocationData = data['current'];
-      if (currentLocationData is! Map<String, dynamic>) {
-        print("Invalid format for current location data for ${bus.name}");
-        continue;
-      }
+        final noOfAvailableSeat = data['vacant_seats'];
+        final currentLocationData = data['current'];
+        if (currentLocationData is! Map<String, dynamic>) {
+          print("Invalid format for current location data for ${bus.name}");
+          continue;
+        }
 
-      // Extract GeoPoint
-      final geoPoint = currentLocationData['coordinates'];
-      if (geoPoint is! GeoPoint) {
-        print("Invalid format for coordinates in ${bus.name}");
-        continue;
-      }
+        // Extract GeoPoint
+        final geoPoint = currentLocationData['coordinates'];
+        if (geoPoint is! GeoPoint) {
+          print("Invalid format for coordinates in ${bus.name}");
+          continue;
+        }
 
-      // Extract latitude and longitude directly
-      final double busLatitude = geoPoint.latitude;
-      final double busLongitude = geoPoint.longitude;
+        // Extract latitude and longitude directly
+        final double busLatitude = geoPoint.latitude;
+        final double busLongitude = geoPoint.longitude;
 
-      // Find the `fromStop` details
-      final fromStopDetails = bus.stops!.firstWhere(
-        (stop) => stop.name == fromStop,
-        orElse: () => Stop(name: '', latitude: 0.0, longitude: 0.0, stopNo: -1),
-      );
-
-      if (fromStopDetails.stopNo == -1) {
-        print('FromStop not found for bus: ${bus.name}');
-        continue;
-      }
-
-      // Calculate distance to the fromStop
-      double distanceToFromStop = Geolocator.distanceBetween(
-        busLatitude,
-        busLongitude,
-        fromStopDetails.latitude ?? 0,
-        fromStopDetails.longitude ?? 0,
-      );
-      print(distanceToFromStop);
-
-      // Define distance thresholds for status determination
-      final double atStopThreshold = 50.0; // 50 meters
-
-      // Determine if the bus has passed the fromStop by checking if it's closer to a later stop
-      bool hasPassedFromStop = false;
-      double closestLaterStopDistance = double.infinity;
-      double closestEarlierStopDistance = double.infinity;
-
-      // Calculate distances to all stops and determine relative position
-      for (var stop in bus.stops!) {
-        if (stop.latitude == null || stop.longitude == null) continue;
-
-        double distanceToStop = Geolocator.distanceBetween(
-          busLatitude,
-          busLongitude,
-          stop.latitude!,
-          stop.longitude!,
+        // Find the `fromStop` details
+        final fromStopDetails = bus.stops!.firstWhere(
+          (stop) => stop.name == fromStop,
+          orElse: () =>
+              Stop(name: '', latitude: 0.0, longitude: 0.0, stopNo: -1),
         );
 
-        if (stop.stopNo > fromStopDetails.stopNo) {
-          // This is a stop that comes after the fromStop
-          if (distanceToStop < closestLaterStopDistance) {
-            closestLaterStopDistance = distanceToStop;
-          }
-        } else if (stop.stopNo < fromStopDetails.stopNo) {
-          // This is a stop that comes before the fromStop
-          if (distanceToStop < closestEarlierStopDistance) {
-            closestEarlierStopDistance = distanceToStop;
+        if (fromStopDetails.stopNo == -1) {
+          print('FromStop not found for bus: ${bus.name}');
+          continue;
+        }
+
+        // Calculate distance to the fromStop
+        double distanceToFromStop = Geolocator.distanceBetween(
+          busLatitude,
+          busLongitude,
+          fromStopDetails.latitude ?? 0,
+          fromStopDetails.longitude ?? 0,
+        );
+        print(distanceToFromStop);
+
+        // Define distance thresholds for status determination
+        const double atStopThreshold = 50.0; // 50 meters
+
+        // Determine if the bus has passed the fromStop by checking if it's closer to a later stop
+        bool hasPassedFromStop = false;
+        double closestLaterStopDistance = double.infinity;
+        double closestEarlierStopDistance = double.infinity;
+
+        // Calculate distances to all stops and determine relative position
+        for (var stop in bus.stops!) {
+          if (stop.latitude == null || stop.longitude == null) continue;
+
+          double distanceToStop = Geolocator.distanceBetween(
+            busLatitude,
+            busLongitude,
+            stop.latitude!,
+            stop.longitude!,
+          );
+
+          if (stop.stopNo > fromStopDetails.stopNo) {
+            // This is a stop that comes after the fromStop
+            if (distanceToStop < closestLaterStopDistance) {
+              closestLaterStopDistance = distanceToStop;
+            }
+          } else if (stop.stopNo < fromStopDetails.stopNo) {
+            // This is a stop that comes before the fromStop
+            if (distanceToStop < closestEarlierStopDistance) {
+              closestEarlierStopDistance = distanceToStop;
+            }
           }
         }
+
+        // A bus has likely passed the fromStop if it's closer to a later stop than to the fromStop
+        // and the distance to that later stop is relatively small
+        if (closestLaterStopDistance < distanceToFromStop &&
+            closestLaterStopDistance < closestEarlierStopDistance) {
+          hasPassedFromStop = true;
+        }
+
+        // Determine the bus status
+        String status;
+        if (distanceToFromStop <= atStopThreshold) {
+          status = "At Stop";
+        } else if (hasPassedFromStop) {
+          status = "Left Stop";
+        } else {
+          status = "Yet to Reach";
+        }
+
+        // Format distance
+        distanceToFromStop = distanceToFromStop * 1.4;
+        final String distanceDisplay = distanceToFromStop < 1000
+            ? "${distanceToFromStop.toStringAsFixed(0)} m"
+            : "${(distanceToFromStop / 1000).toStringAsFixed(2)} km";
+
+        // Calculate ETA dynamically
+        String eta = "";
+        if (status == "Yet to Reach") {
+          final double timeInHours = (distanceToFromStop / 1000) /
+              averageSpeed; // Convert distance to km
+          final int timeInMinutes = (timeInHours * 60).toInt();
+          eta = "$timeInMinutes min";
+        }
+
+        // Fetch place name from latitude & longitude
+        String currentLocationName =
+            await getPlaceName(busLatitude, busLongitude);
+
+        // Add result to the list
+        busStatuses.add({
+          'busName': bus.name,
+          'currentLocation': currentLocationName,
+          'distance': distanceDisplay,
+          'status': status,
+          'eta': eta,
+          'available_seat': noOfAvailableSeat
+        });
       }
 
-      // A bus has likely passed the fromStop if it's closer to a later stop than to the fromStop
-      // and the distance to that later stop is relatively small
-      if (closestLaterStopDistance < distanceToFromStop && 
-          closestLaterStopDistance < closestEarlierStopDistance) {
-        hasPassedFromStop = true;
-      }
-
-      // Determine the bus status
-      String status;
-      if (distanceToFromStop <= atStopThreshold) {
-        status = "At Stop";
-      } else if (hasPassedFromStop) {
-        status = "Left Stop";
-      } else {
-        status = "Yet to Reach";
-      }
-
-      // Format distance
-      distanceToFromStop = distanceToFromStop * 1.4;
-      final String distanceDisplay = distanceToFromStop < 1000
-          ? "${distanceToFromStop.toStringAsFixed(0)} m"
-          : "${(distanceToFromStop / 1000).toStringAsFixed(2)} km";
-
-      // Calculate ETA dynamically
-      String eta = "";
-      if (status == "Yet to Reach") {
-        final double timeInHours =
-            (distanceToFromStop / 1000) / averageSpeed; // Convert distance to km
-        final int timeInMinutes = (timeInHours * 60).toInt();
-        eta = "$timeInMinutes min";
-      }
-
-      // Fetch place name from latitude & longitude
-      String currentLocationName =
-          await getPlaceName(busLatitude, busLongitude);
-
-      // Add result to the list
-      busStatuses.add({
-        'busName': bus.name,
-        'currentLocation': currentLocationName,
-        'distance': distanceDisplay,
-        'status': status,
-        'eta': eta,
-      });
-    }
-
-    return busStatuses;
-  });
-}
+      return busStatuses;
+    });
+  }
 
   Future<String> getPlaceName(double lat, double long) async {
     try {
